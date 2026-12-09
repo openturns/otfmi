@@ -1,14 +1,16 @@
 #!/usr/bin/env python
 
+import openturns.testing as ott
 import otfmi
-import otfmi.example.deviation
 import otfmi.example.utility
 import pyfmi
 import pytest
+import tempfile
+from pathlib import Path
 
 
 # infection_rate, healing_rate
-input_value = [2.0, 0.5]
+input_value = [2.0, 0.01]
 final_time = 5
 
 
@@ -28,7 +30,13 @@ def simulate_with_pyfmi(path_fmu, final_time=None):
 
 @pytest.fixture
 def path_fmu():
-    return otfmi.example.utility.get_path_fmu("epid")
+    with tempfile.TemporaryDirectory() as temp_dir:
+        temp_path = Path(temp_dir)
+        path_mo = Path(otfmi.example.utility.__file__).parent / "file" / "epid.mo"
+        path_fmu = temp_path / "epid.fmu"
+        otfmi.mo2fmu(path_mo, path_fmu, fmuType="me", version="2.0", verbose=True)
+        assert path_fmu.exists(), "fmu not created"
+        yield path_fmu
 
 
 @pytest.fixture
@@ -41,7 +49,7 @@ def model_fmu(path_fmu):
 def test_final_value(model_fmu):
     """Check reproducibility of the final value."""
     y = model_fmu(input_value)
-    assert abs(y[0] - 303.785) < 1e-2, "wrong value"
+    ott.assert_almost_equal(y, [723.045])
 
 
 def test_final_time(path_fmu):
