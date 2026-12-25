@@ -37,9 +37,6 @@ Homepage = "https://github.com/openturns/otfmi"
 Documentation = "http://openturns.github.io/otfmi/master/"
 Repository = "https://github.com/openturns/otfmi.git"
 
-[project.scripts]
-mo2fmu = "otfmi.mo2fmu:main"
-
 [tool.hatch.version]
 path = "otfmi/__init__.py"
 

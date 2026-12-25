@@ -1,6 +1,5 @@
-import argparse
-import jinja2
 from pathlib import Path
+import shlex
 import tempfile
 import subprocess
 import shutil
@@ -19,6 +18,8 @@ def mo2fmu(
     """
     Export a model .mo to .fmu.
 
+    Uses ``omc --export-fmu`` (OpenModelica >= 1.28).
+
     Parameters
     ----------
     path_mo : str or path-like
@@ -32,7 +33,7 @@ def mo2fmu(
     version : str, default="2.0"
         fmi version, one of "1.0", "2.0", "3.0"
     libs : list of str, default=[]
-        List of required libraries passed to loadModel
+        List of required libraries passed to omc
     platforms : list of str, default=[static]
         List of target platforms
     verbose : bool, default=False
@@ -51,11 +52,11 @@ def mo2fmu(
         raise ValueError("version must be one of '1.0', '2.0', '3.0'")
 
     try:
-        [str(x) for x in libs]
+        libs_list = [str(x) for x in libs]
     except Exception:
         raise TypeError("libs must be a sequence of str")
     try:
-        [str(x) for x in platforms]
+        platforms_list = [str(x) for x in platforms]
     except Exception:
         raise TypeError("platforms must be a sequence of str")
 
@@ -63,116 +64,50 @@ def mo2fmu(
     try:
         cp = subprocess.run(["omc", "--version"], check=True, capture_output=True)
         if verbose:
-            print("omc version:", cp.stdout.decode(), file=sys.stderr)
+            print("omc version:", cp.stdout.decode(errors="replace"), file=sys.stderr)
     except subprocess.CalledProcessError as cpe:
-        print("Error occurred detecting the OpenModelica compiler omc:", cpe.stdout + cpe.stderr, file=sys.stderr)
+        out = (cpe.stdout or b"") + (cpe.stderr or b"")
+        print(
+            "Error occurred detecting the OpenModelica compiler omc:",
+            out.decode(errors="replace"),
+            file=sys.stderr,
+        )
         raise cpe
 
     workdir = Path(tempfile.mkdtemp())
-    path_mos = workdir / "mo2fmu.mos"
-    tdata = """
-{%- for lib in libs %}
-loadModel({{ lib }}); getErrorString();
-{%- endfor %}
-
-loadFile("{{ fileName }}"); getErrorString();
-buildModelFMU({{ className }}, version="{{ version }}", fmuType="{{ fmuType }}", platforms={{ platforms }}); getErrorString();
-"""
-
-    data = jinja2.Template(tdata).render(
-        {
-            "libs": libs,
-            "fileName": str(p_mo.resolve()).replace("\\", "\\\\"),
-            "className": model_name,
-            "version": version,
-            "fmuType": fmuType,
-            "platforms": '{"' + '`",`"'.join([str(x) for x in platforms]) + '"}',
-        }
-    )
-
-    with open(path_mos, "w") as mos:
-        mos.write(data)
-    if verbose:
-        print(data, file=sys.stderr)
     try:
-        cp = subprocess.run(
-            ["omc", "mo2fmu.mos"],
-            capture_output=True,
-            cwd=workdir,
-            check=True,
-        )
+        cmd = [
+            "omc",
+            "--export-fmu",
+            "-i",
+            model_name,
+            f"--fmuType={fmuType}",
+            f"--fmiVersion={version}",
+        ]
+        if platforms_list:
+            cmd.append("--fmuPlatforms=" + ",".join(platforms_list))
+        cmd.append(str(p_mo.resolve()))
+        cmd += libs_list
+
         if verbose:
-            print(cp.stdout.decode(), file=sys.stderr)
-    except subprocess.CalledProcessError as cpe:
-        print("Error occurred running the OpenModelica compiler omc:", cpe.stdout + cpe.stderr, file=sys.stderr)
-        raise cpe
+            print(shlex.join(cmd), file=sys.stderr)
+        # omc exits with 0 even on failure, so check the FMU below
+        cp = subprocess.run(cmd, capture_output=True, cwd=workdir)
+        if verbose:
+            if cp.stdout:
+                print(cp.stdout.decode(errors="replace"), file=sys.stderr)
+            if cp.stderr:
+                print(cp.stderr.decode(errors="replace"), file=sys.stderr)
 
-    # check the fmu has actually been generated
-    temp_fmu = workdir / (model_name + ".fmu")
-    if not temp_fmu.exists():
-        print(cp.stdout.decode(), file=sys.stderr)
-        raise RuntimeError(f"omc failed to generate the FMU file {temp_fmu}")
+        # check the fmu has actually been generated
+        temp_fmu = workdir / (model_name + ".fmu")
+        if not temp_fmu.exists():
+            if cp.stdout:
+                print(cp.stdout.decode(errors="replace"), file=sys.stderr)
+            if cp.stderr:
+                print(cp.stderr.decode(errors="replace"), file=sys.stderr)
+            raise RuntimeError(f"omc failed to generate the FMU file {temp_fmu}")
 
-    shutil.move(temp_fmu, p_fmu)
-    shutil.rmtree(workdir)
-
-
-def main():
-    """
-    mo2fmu entry point.
-    """
-    parser = argparse.ArgumentParser(description="Export a model .mo to .fmu")
-    parser.add_argument("path_mo", type=str, help="Path to the source model file")
-    parser.add_argument(
-        "path_fmu",
-        nargs="?",
-        type=str,
-        help="Path to the destination FMU file",
-        default=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "--fmuType",
-        metavar="TYPE",
-        type=str,
-        help="model type me|cs|me_cs",
-        default=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "--version",
-        metavar="VERSION",
-        type=str,
-        help="fmi version 1.0|2.0|3.0",
-        default=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "--libs",
-        metavar="LIBS",
-        type=str,
-        action="extend",
-        nargs="+",
-        help="List of required libraries passed to loadModel",
-        default=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "--platforms",
-        metavar="PLATFORMS",
-        type=str,
-        action="extend",
-        nargs="+",
-        help="List of target platforms",
-        default=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "-v",
-        "--verbose",
-        action="store_const",
-        const=True,
-        dest="verbose",
-        default=argparse.SUPPRESS,
-    )
-    args = parser.parse_args()
-    mo2fmu(**vars(args))
-
-
-if __name__ == "__main__":
-    main()
+        shutil.move(temp_fmu, p_fmu)
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)

@@ -7,8 +7,6 @@ export SOURCE_DATE_EPOCH=1761951600
 cp -r /io/* /tmp
 cd /tmp
 pip install . --user --break-system-packages --no-deps
-
-~/.local/bin/mo2fmu -h
 pytest test -s
 
 pip install -r doc/requirements.txt --break-system-packages

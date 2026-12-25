@@ -37,7 +37,6 @@ jobs:
         run: |
           conda install -y pip pyfmi openturns pytest jinja2 fmpy-base pythonfmu openmodelica
           pip install .
-          mo2fmu -h
           pythonfmu build --file ./otfmi/example/file/DeviationSlave.py --dest ./otfmi/example/file/fmu/linux-x86_64
           pytest test -s
 
@@ -54,11 +53,10 @@ jobs:
         run: |
           conda install -y pip pyfmi openturns pytest jinja2 pythonfmu openmodelica # fmpy-base
           pip install .
-          mo2fmu -h
           mkdir -p ./otfmi/example/file/fmu/macosx-11.0-arm64
-          mo2fmu ./otfmi/example/file/deviation.mo ./otfmi/example/file/fmu/macosx-11.0-arm64/deviation.fmu
-          mo2fmu ./otfmi/example/file/epid.mo ./otfmi/example/file/fmu/macosx-11.0-arm64/epid.fmu
-          #mo2fmu ./otfmi/example/file/HeatExchanger.mo ./otfmi/example/file/fmu/macosx-11.0-arm64/HeatExchanger.fmu
+          omc --export-fmu -i deviation --fmuType=cs --fmiVersion=2.0 --fmuPlatforms=static ./otfmi/example/file/deviation.mo && mv deviation.fmu ./otfmi/example/file/fmu/macosx-11.0-arm64/deviation.fmu
+          omc --export-fmu -i epid --fmuType=cs --fmiVersion=2.0 --fmuPlatforms=static ./otfmi/example/file/epid.mo && mv epid.fmu ./otfmi/example/file/fmu/macosx-11.0-arm64/epid.fmu
+          #omc --export-fmu -i HeatExchanger --fmuType=cs --fmiVersion=2.0 --fmuPlatforms=static ./otfmi/example/file/HeatExchanger.mo && mv HeatExchanger.fmu ./otfmi/example/file/fmu/macosx-11.0-arm64/HeatExchanger.fmu
           pythonfmu build --file ./otfmi/example/file/DeviationSlave.py --dest ./otfmi/example/file/fmu/macosx-11.0-arm64
           pytest test -s
 
@@ -72,14 +70,13 @@ jobs:
           conda-remove-defaults: "true"
       - name: Build
         run: |
-          curl -fLO https://build.openmodelica.org/omc/builds/windows/releases/1.27/1/64bit/OpenModelica-v1.27.1-64bit.exe
-          .\OpenModelica-v1.27.1-64bit.exe "/S" | out-null
+          curl -fLO https://build.openmodelica.org/omc/builds/windows/releases/1.28/0/64bit/OpenModelica-v1.28.0-64bit.exe
+          .\OpenModelica-v1.28.0-64bit.exe "/S" | out-null
           Get-ChildItem -Path "C:\Program Files"
-          $env:PATH += ";C:\Program Files\OpenModelica1.27.1-64bit\bin"
+          $env:PATH += ";C:\Program Files\OpenModelica1.28.0-64bit\bin"
           omc --version
           conda install -y pip pyfmi openturns pytest jinja2 fmpy-base pythonfmu
           pip install .
-          mo2fmu -h
           pythonfmu build --file ./otfmi/example/file/DeviationSlave.py --dest .\otfmi\example\file\fmu\win-amd64
           pytest test -s
 
