@@ -35,7 +35,7 @@ jobs:
       - name: Build
         shell: bash -l {0}
         run: |
-          conda install -y pip pyfmi openturns pytest jinja2 fmpy-base pythonfmu openmodelica
+          conda install -y pip pyfmi openturns pytest jinja2 fmpy-base pythonfmu openmodelica-omc
           pip install .
           pythonfmu build --file ./otfmi/example/file/DeviationSlave.py --dest ./otfmi/example/file/fmu/linux-x86_64
           pytest test -s
@@ -51,7 +51,7 @@ jobs:
       - name: Build
         shell: bash -l {0}
         run: |
-          conda install -y pip pyfmi openturns pytest jinja2 pythonfmu openmodelica # fmpy-base
+          conda install -y pip pyfmi openturns pytest jinja2 pythonfmu openmodelica-omc # fmpy-base
           pip install .
           mkdir -p ./otfmi/example/file/fmu/macosx-11.0-arm64
           omc --export-fmu -i deviation --fmuType=cs --fmiVersion=2.0 --fmuPlatforms=static ./otfmi/example/file/deviation.mo && mv deviation.fmu ./otfmi/example/file/fmu/macosx-11.0-arm64/deviation.fmu
