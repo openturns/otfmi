@@ -12,7 +12,8 @@ def mo2fmu(
     fmuType="cs",
     version="2.0",
     libs=[],
-    platforms=["static"],
+    platforms=None,
+    simCodeTarget=None,
     verbose=False,
 ):
     """
@@ -34,8 +35,18 @@ def mo2fmu(
         fmi version, one of "1.0", "2.0", "3.0"
     libs : list of str, default=[]
         List of required libraries passed to omc
-    platforms : list of str, default=[static]
-        List of target platforms
+    platforms : list of str, default=None
+        List of target platforms, passed to omc as ``--fmuPlatforms=...``
+        If not provided, the flag is omitted and the omc default is used.
+    simCodeTarget : str, default=None
+        Simulation code target, passed verbatim to omc as
+        ``--simCodeTarget=...`` without validation.
+        Possible values are "None", "C", "C+Rust", "C.new",
+        "cranelift", "llvm", "Cpp", "wasm-jit",
+        "ExperimentalEmbeddedC", "ESP32", "XML", "MidC" and
+        "wasm"; a target that compiles code may append its
+        own optimization level, e.g. "llvm-O3".
+        If not provided, the omc default is used.
     verbose : bool, default=False
         Verbose output
     """
@@ -56,7 +67,7 @@ def mo2fmu(
     except Exception:
         raise TypeError("libs must be a sequence of str")
     try:
-        platforms_list = [str(x) for x in platforms]
+        platforms_list = None if platforms is None else [str(x) for x in platforms]
     except Exception:
         raise TypeError("platforms must be a sequence of str")
 
@@ -84,8 +95,10 @@ def mo2fmu(
             f"--fmuType={fmuType}",
             f"--fmiVersion={version}",
         ]
-        if platforms_list:
+        if platforms_list is not None:
             cmd.append("--fmuPlatforms=" + ",".join(platforms_list))
+        if simCodeTarget is not None:
+            cmd.append(f"--simCodeTarget={simCodeTarget}")
         cmd.append(str(p_mo.resolve()))
         cmd += libs_list
 
