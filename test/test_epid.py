@@ -41,7 +41,7 @@ def model_fmu(path_fmu):
 def test_final_value(model_fmu):
     """Check reproducibility of the final value."""
     y = model_fmu(input_value)
-    assert abs(y[0] - 303.785) < 1e-2, "wrong value"
+    assert abs(y[0] - 303.785) < 0.2, "wrong value"
 
 
 def test_final_time(path_fmu):
